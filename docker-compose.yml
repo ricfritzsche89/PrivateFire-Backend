@@ -1,0 +1,119 @@
+services:
+  # ── PostgreSQL Datenbank ──────────────────────────
+  postgres:
+    image: postgres:15
+    container_name: pf-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    networks:
+      - privatefire-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── MinIO S3 Storage ──────────────────────────────
+  minio:
+    image: pixelchrome/minio-arm
+    container_name: pf-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - ${USB_MOUNT_PATH:-./data/minio}:/data
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    networks:
+      - privatefire-net
+#    healthcheck:
+#      test: ["CMD", "mc", "ready", "local"]
+#      interval: 15s
+#      timeout: 10s
+#      retries: 5
+
+  # ── Backend API Server ────────────────────────────
+  api:
+    build:
+      context: ./platform/backend
+      dockerfile: Dockerfile
+    container_name: pf-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_started
+      minio:
+        condition: service_started
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      PLATFORM_NAME: ${PLATFORM_NAME}
+      PLATFORM_PORT: ${PLATFORM_PORT}
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT}
+      MINIO_PORT: 9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_USE_SSL: ${MINIO_USE_SSL}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    ports:
+      - "127.0.0.1:${PLATFORM_PORT:-3000}:3000"
+    networks:
+      - privatefire-net
+
+  # ── Admin Dashboard ───────────────────────────────
+  admin:
+    build:
+      context: ./platform/admin
+      dockerfile: Dockerfile
+    container_name: pf-admin
+    restart: unless-stopped
+    depends_on:
+      - api
+    networks:
+      - privatefire-net
+
+  # ── Nginx Reverse Proxy ───────────────────────────
+  nginx:
+    build:
+      context: ./platform/nginx
+      dockerfile: Dockerfile
+    container_name: pf-nginx
+    restart: unless-stopped
+    depends_on:
+      - api
+      - admin
+#    ports:
+#      - "${NGINX_HTTP_PORT:-80}:80"
+#      - "${NGINX_HTTPS_PORT:-443}:443"
+    volumes:
+      - letsencrypt_data:/etc/letsencrypt
+    networks:
+      - privatefire-net
+
+volumes:
+  pg_data:
+    driver: local
+  letsencrypt_data:
+    driver: local
+
+networks:
+  privatefire-net:
+    driver: bridge

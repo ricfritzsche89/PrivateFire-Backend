@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+
+# Build
+platform/admin/dist/
+platform/admin/node_modules/
+platform/backend/node_modules/
+platform/sdk/node_modules/
+
+# Docker
+data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Backups
+*.sql
+backup_*
+
+# Sensitive Setup Files (SSL / DuckDNS / Docker Logs)
+Caddyfile
+caddy_data/
+caddy_config/
+*.log
+tmp_shopplist/
+*.bat
+Textdokument (neu).txt
+

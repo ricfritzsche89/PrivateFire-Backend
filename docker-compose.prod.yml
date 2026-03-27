@@ -1,0 +1,68 @@
+# Production-Overrides – nutze mit:
+# docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+services:
+  postgres:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  minio:
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  api:
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  admin:
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  nginx:
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  # ── Cloudflare Tunnel (optional) ──────────────────
+  # Wird nur gestartet wenn CLOUDFLARE_TUNNEL_TOKEN gesetzt ist
+  cloudflared:
+    image: erisamoe/cloudflared:latest
+    container_name: pf-cloudflared
+    restart: unless-stopped
+    command: tunnel run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    networks:
+      - privatefire-net
+    profiles:
+      - cloudflare
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  # ── DuckDNS + AutoSSL (Alternative zu Cloudflare) ──
+  caddy:
+    image: caddy:2.7-alpine
+    container_name: pf-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - ./caddy_data:/data
+      - ./caddy_config:/config
+    networks:
+      - privatefire-net
+    profiles:
+      - duckdns

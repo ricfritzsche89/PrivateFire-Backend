@@ -1,0 +1,12 @@
+{
+  "name": "privatefire-sdk",
+  "version": "1.0.0",
+  "description": "JavaScript SDK für PrivateFire Backend",
+  "main": "src/index.js",
+  "scripts": {
+    "example": "node examples/beispiel.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
